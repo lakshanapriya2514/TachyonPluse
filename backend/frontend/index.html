@@ -1,0 +1,314 @@
+
+<!DOCTYPE html>
+<html lang="en">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>TachyonPulse Dashboard</title>
+
+<style>
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
+
+body {
+    font-family: Arial, sans-serif;
+    background: #080d18;
+    color: white;
+    padding: 30px;
+}
+
+header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 35px;
+}
+
+header h1 {
+    color: #00e5ff;
+    font-size: 30px;
+}
+
+header p {
+    color: #8b9bb4;
+    margin-top: 8px;
+}
+
+.status {
+    color: #00ff9d;
+    font-size: 14px;
+}
+
+.container {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+    gap: 22px;
+}
+
+.card {
+    background: #111b2e;
+    border: 1px solid #263852;
+    border-radius: 15px;
+    padding: 25px;
+    box-shadow: 0 5px 20px #0005;
+}
+
+.card h3 {
+    color: #9aabc4;
+    font-size: 16px;
+    margin-bottom: 20px;
+}
+
+.value {
+    font-size: 36px;
+    font-weight: bold;
+    margin-bottom: 18px;
+}
+
+.cpu { color: #00e5ff; }
+.ram { color: #a78bfa; }
+.memory { color: #00ff9d; }
+
+.progress {
+    height: 10px;
+    background: #25344d;
+    border-radius: 20px;
+    overflow: hidden;
+}
+
+.bar {
+    height: 100%;
+    width: 0%;
+    border-radius: 20px;
+    transition: width 0.5s;
+}
+
+.cpu-bar { background: #00e5ff; }
+.ram-bar { background: #a78bfa; }
+
+.info {
+    margin-top: 15px;
+    color: #9aabc4;
+    font-size: 13px;
+}
+
+.section {
+    margin-top: 30px;
+}
+
+.section h2 {
+    margin-bottom: 18px;
+    color: #00e5ff;
+}
+
+.process-info {
+    line-height: 2.2;
+    color: #b8c7dc;
+}
+
+footer {
+    text-align: center;
+    margin-top: 40px;
+    color: #687993;
+    font-size: 13px;
+}
+
+.error {
+    color: #ff6b6b;
+    margin-top: 15px;
+}
+
+@media(max-width:600px) {
+    body { padding: 18px; }
+    header { align-items: flex-start; gap: 12px; }
+    header h1 { font-size: 23px; }
+}
+</style>
+</head>
+
+<body>
+
+<header>
+    <div>
+        <h1>⚡ TachyonPulse</h1>
+        <p>Real-Time System Monitoring Dashboard</p>
+    </div>
+    <div class="status" id="status">● Connecting...</div>
+</header>
+
+<div class="container">
+
+    <div class="card">
+        <h3>CPU Usage</h3>
+        <div class="value cpu" id="cpu">Loading...</div>
+        <div class="progress">
+            <div class="bar cpu-bar" id="cpuBar"></div>
+        </div>
+        <div class="info">Processor utilization</div>
+    </div>
+
+    <div class="card">
+        <h3>RAM Usage</h3>
+        <div class="value ram" id="ram">Loading...</div>
+        <div class="progress">
+            <div class="bar ram-bar" id="ramBar"></div>
+        </div>
+        <div class="info" id="ramInfo">Memory information</div>
+    </div>
+
+    <div class="card">
+        <h3>Process Memory</h3>
+        <div class="value memory" id="process">Loading...</div>
+        <div class="info">Current application memory</div>
+    </div>
+
+</div>
+
+<div class="section card">
+    <h2>System Information</h2>
+    <div class="process-info">
+        <p>Process ID: <span id="pid">--</span></p>
+        <p>Process CPU: <span id="processCpu">--</span></p>
+        <p>Last Updated: <span id="updated">--</span></p>
+        <p>Refresh Interval: 2 seconds</p>
+    </div>
+    <div id="error" class="error"></div>
+</div>
+
+<div class="container">
+    <div class="card">
+        <h3>CPU Usage History</h3>
+        <canvas id="cpuChart"></canvas>
+    </div>
+
+    <div class="card">
+        <h3>RAM Usage History</h3>
+        <canvas id="ramChart"></canvas>
+    </div>
+</div>
+
+
+<footer>
+    TachyonPulse © 2026 | System Monitoring
+</footer>
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+<script>
+
+
+let cpuHistory = [];
+let ramHistory = [];
+let timeLabels = [];
+
+const cpuChart = new Chart(
+    document.getElementById("cpuChart"),
+    {
+        type: "line",
+        data: {
+            labels: timeLabels,
+            datasets: [{
+                label: "CPU Usage %",
+                data: cpuHistory,
+                borderColor: "#00ffff",
+                tension: 0.3
+            }]
+        }
+    }
+);
+
+const ramChart = new Chart(
+    document.getElementById("ramChart"),
+    {
+        type: "line",
+        data: {
+            labels: timeLabels,
+            datasets: [{
+                label: "RAM Usage %",
+                data: ramHistory,
+                borderColor: "#00ff88",
+                tension: 0.3
+            }]
+        }
+    }
+);
+
+async function updateDashboard() {
+
+    try {
+
+        const response = await fetch(
+            "http://127.0.0.1:8001/dashboard"
+        );
+
+        if (!response.ok) {
+            throw new Error("Backend connection failed");
+        }
+
+        const data = await response.json();
+
+        const system = data.system_monitor;
+        const process = data.process_monitor;
+
+        const cpu = Number(system.cpu_usage_percent) || 0;
+        const ram = Number(system.ram_usage_percent) || 0;
+        const memory = Number(process.memory_usage_mb) || 0;
+
+        document.getElementById("cpu").innerText =
+            cpu.toFixed(1) + "%";
+
+        document.getElementById("ram").innerText =
+            ram.toFixed(1) + "%";
+
+        document.getElementById("process").innerText =
+            memory.toFixed(2) + " MB";
+
+        document.getElementById("cpuBar").style.width =
+            Math.min(100, Math.max(0, cpu)) + "%";
+
+        document.getElementById("ramBar").style.width =
+            Math.min(100, Math.max(0, ram)) + "%";
+
+        document.getElementById("ramInfo").innerText =
+            system.ram_used_gb + " GB used / " +
+            system.ram_total_gb + " GB total";
+
+        document.getElementById("pid").innerText =
+            process.process_id ?? "--";
+
+        document.getElementById("processCpu").innerText =
+            process.cpu_percent != null
+                ? Number(process.cpu_percent).toFixed(1) + "%"
+                : "--";
+
+        document.getElementById("updated").innerText =
+            new Date().toLocaleTimeString();
+
+        document.getElementById("status").innerText =
+            "● System Online";
+
+        document.getElementById("error").innerText = "";
+
+    } catch (error) {
+
+        document.getElementById("status").innerText =
+            "● Connection Error";
+
+        document.getElementById("error").innerText =
+            error.message;
+
+        console.error(error);
+    }
+}
+
+updateDashboard();
+
+setInterval(updateDashboard, 2000);
+
+</script>
+
+</body>
+</html>
