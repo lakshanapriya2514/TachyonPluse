@@ -16,7 +16,7 @@
 
 body {
     font-family: Arial, sans-serif;
-    background: #080d18;
+    background: #080d18
     color: white;
     padding: 30px;
 }
@@ -178,7 +178,11 @@ footer {
     </div>
     <div id="error" class="error"></div>
 </div>
-
+<div class="section card">
+    <h2>System Alerts</h2>
+    <p id="cpuAlert">CPU Status: Normal</p>
+    <p id="ramAlert">RAM Status: Normal</p>
+</div>
 <div class="container">
     <div class="card">
         <h3>CPU Usage History</h3>
@@ -256,6 +260,11 @@ async function updateDashboard() {
         const cpu = Number(system.cpu_usage_percent) || 0;
         const ram = Number(system.ram_usage_percent) || 0;
         const memory = Number(process.memory_usage_mb) || 0;
+        document.getElementById("cpuAlert").innerText =
+    cpu > 80 ? "⚠️ High CPU Usage!" : "✅ CPU Status: Normal";
+
+document.getElementById("ramAlert").innerText =
+    ram > 80 ? "⚠️ High RAM Usage!" : "✅ RAM Status: Normal";
 
         document.getElementById("cpu").innerText =
             cpu.toFixed(1) + "%";
@@ -275,13 +284,30 @@ async function updateDashboard() {
         document.getElementById("ramInfo").innerText =
             system.ram_used_gb + " GB used / " +
             system.ram_total_gb + " GB total";
+            cpuHistory.push(cpu);
+ramHistory.push(ram);
+timeLabels.push(new Date().toLocaleTimeString());
+
+if (cpuHistory.length > 20) {
+    cpuHistory.shift();
+    ramHistory.shift();
+    timeLabels.shift();
+}
+
+cpuChart.data.labels = timeLabels;
+cpuChart.data.datasets[0].data = cpuHistory;
+cpuChart.update();
+
+ramChart.data.labels = timeLabels;
+ramChart.data.datasets[0].data = ramHistory;
+ramChart.update();
 
         document.getElementById("pid").innerText =
             process.process_id ?? "--";
 
         document.getElementById("processCpu").innerText =
-            process.cpu_percent != null
-                ? Number(process.cpu_percent).toFixed(1) + "%"
+            process.cpu_usage_percent != null ?
+                Number(process.cpu_usage_percent).toFixed(1) + "%"
                 : "--";
 
         document.getElementById("updated").innerText =
