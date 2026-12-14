@@ -42,3 +42,28 @@ def monitor():
         "cpu_usage": cpu_usage,
         "memory_usage_mb": round(memory_usage, 2)
     }
+
+@app.get("/monitor/{process_id}")
+def monitor_target(process_id: int):
+
+    # Check whether the process exists
+    if not psutil.pid_exists(process_id):
+        return {
+            "error": "Process not found"
+        }
+
+    # Connect to the target process
+    process = psutil.Process(process_id)
+
+    # Read CPU usage
+    cpu_usage = process.cpu_percent(interval=0.5)
+
+    # Read memory usage
+    memory_usage = process.memory_info().rss / (1024 * 1024)
+
+    return {
+        "process_id": process_id,
+        "cpu_usage": cpu_usage,
+        "memory_usage_mb": round(memory_usage, 2)
+    }
+
