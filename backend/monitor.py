@@ -1,28 +1,28 @@
 
-import psutil
-import os
 import time
+import psutil
+from datetime import datetime
 
-# Get current Python process
-process = psutil.Process(os.getpid())
+def monitor_resources(interval=2, duration=60):
+    print("TachyonPulse Resource Monitor")
+    print("-" * 45)
 
-# Get Process ID
-pid = process.pid
+    start = time.time()
 
-# Measure CPU usage
-process.cpu_percent(interval=1)
+    while time.time() - start < duration:
+        cpu = psutil.cpu_percent(interval=None)
+        memory = psutil.virtual_memory()
 
-cpu_usage = process.cpu_percent(interval=1)
+        print(
+            f"{datetime.now().strftime('%H:%M:%S')} | "
+            f"CPU: {cpu:.1f}% | "
+            f"Memory: {memory.percent:.1f}% | "
+            f"RAM Used: {memory.used / (1024**2):.2f} MB"
+        )
 
-# Measure RAM usage
-memory_info = process.memory_info()
+        time.sleep(interval)
 
-memory_mb = memory_info.rss / (1024 * 1024)
 
-# Display results
-print("TachyonPulse Process Monitor")
-print("----------------------------")
-
-print("Process ID:", pid)
-print("CPU Usage:", cpu_usage, "%")
-print("RAM Usage:", round(memory_mb, 2), "MB")
+if __name__ == "__main__":
+    monitor_resources()
+    
