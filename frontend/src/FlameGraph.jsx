@@ -25,10 +25,9 @@ function FlameGraph() {
   }, []);
 
   return (
-    <div>
-      <h2>CPU Flamegraph</h2>
-      <div ref={chartRef} />
-    </div>
+    <div className="flamegraph-container">
+    <div ref={chartRef} />
+  </div>
   );
 }
 
