@@ -1,99 +1,42 @@
 
-import sys
+import asyncio
 import time
-import threading
 
-THRESHOLD_NS = 20_000_000  # 20 milliseconds
+# Detection threshold: 20 milliseconds
+THRESHOLD = 0.020
 
-TOOL_ID = None
-TOOL_NAME = "TachyonPulse Blocker Detector"
-
-start_times = {}
+# Check the event loop every 10 milliseconds
+CHECK_INTERVAL = 0.010
 
 
-def on_call(code, instruction_offset, callable_obj, arg0):
-    # Monitor time.sleep calls
-    if callable_obj is time.sleep:
-        key = (
-            code,
-            instruction_offset,
-            threading.get_ident()
-        )
+async def monitor_event_loop():
+    print("Event loop lag monitor started")
 
-        start_times[key] = time.perf_counter_ns()
+    expected_time = time.perf_counter() + CHECK_INTERVAL
 
+    while True:
+        await asyncio.sleep(CHECK_INTERVAL)
 
-def on_c_return(code, instruction_offset, callable_obj, arg0):
-    if callable_obj is time.sleep:
+        actual_time = time.perf_counter()
 
-        key = (
-            code,
-            instruction_offset,
-            threading.get_ident()
-        )
+        # Calculate how late the event loop resumed
+        delay = actual_time - expected_time
 
-        start = start_times.pop(key, None)
+        if delay > THRESHOLD:
+            print("\n========== EVENT LOOP BLOCKER ALERT ==========")
+            print("Event loop delay:", round(delay * 1000, 2), "ms")
+            print("Threshold: 20 ms")
+            print("WARNING: Event loop may be blocked!")
 
-        if start is not None:
-            duration = time.perf_counter_ns() - start
-
-            if duration > THRESHOLD_NS:
-                print("\n========== EVENT LOOP BLOCKER ALERT ==========")
-                print("Function: time.sleep")
-                print("File:", code.co_filename)
-                print("Duration:", round(duration / 1_000_000, 2), "ms")
-                print("Threshold: 20 ms")
-                print("WARNING: Blocking call detected!")
+        # Schedule the next expected check
+        expected_time = actual_time + CHECK_INTERVAL
 
 
 def start_detector():
-    global TOOL_ID
+    loop = asyncio.get_running_loop()
 
-    monitoring = sys.monitoring
+    loop.create_task(monitor_event_loop())
 
-    # Find an available monitoring tool ID
-    for tool_id in range(6):
-        if monitoring.get_tool(tool_id) is None:
-            TOOL_ID = tool_id
-            break
-
-    if TOOL_ID is None:
-        raise RuntimeError("No available monitoring tool ID")
-
-    monitoring.use_tool_id(TOOL_ID, TOOL_NAME)
-
-    monitoring.register_callback(
-        TOOL_ID,
-        monitoring.events.CALL,
-        on_call
-    )
-
-    monitoring.register_callback(
-        TOOL_ID,
-        monitoring.events.C_RETURN,
-        on_c_return
-    )
-
-    monitoring.set_events(
-        TOOL_ID,
-        monitoring.events.CALL
-    )
-
-    print("TachyonPulse Blocker Detector Started")
-    print("Monitoring Tool ID:", TOOL_ID)
+    print("TachyonPulse Event Loop Detector Started")
     print("Threshold: 20 milliseconds")
 
-
-if __name__ == "__main__":
-
-    start_detector()
-
-    print("\nTesting with a 50ms blocking call...")
-
-    time.sleep(0.05)
-
-    print("\nTesting with a 10ms sleep...")
-
-    time.sleep(0.01)
-
-    print("\nTest completed.")
