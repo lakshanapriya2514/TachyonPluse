@@ -5,13 +5,20 @@ from fastapi import WebSocket, WebSocketDisconnect
 import time
 import psutil
 import os
+from fastapi.middleware.cors import CORSMiddleware
 from backend.blocker_detector import start_detector
 from backend.async_profiler import capture_async_stacks
 from pathlib import Path
 from backend.differential_profiler import compare_profiles
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 app = FastAPI()
-
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["http://localhost:5173"],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
 
 
 
