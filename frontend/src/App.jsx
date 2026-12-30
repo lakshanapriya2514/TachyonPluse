@@ -13,7 +13,8 @@ import FlameGraph from "./FlameGraph";
 import "./App.css";
 
 function App() {
-
+  const [diffResults, setDiffResults] = useState([]);
+  const [diffTotal, setDiffTotal] = useState(0);
   // WebSocket states
   const [connectionStatus, setConnectionStatus] = useState("Connecting...");
   const [liveMessage, setLiveMessage] = useState("Waiting for server...");
@@ -32,6 +33,8 @@ function App() {
       console.log("WebSocket connected!");
       setConnectionStatus("Connected");
     };
+   
+
 
     socket.onmessage = (event) => {
       const data = JSON.parse(event.data);
@@ -60,6 +63,25 @@ function App() {
     };
 
   }, []);
+
+useEffect(() => {
+  fetch("http://127.0.0.1:8000/profile/diff")
+    .then((response) => {
+      console.log("API status:", response.status);
+      return response.json();
+    })
+    .then((data) => {
+      console.log("Full API response:", data);
+      console.log("Total stacks:", data.total_stacks_compared);
+      console.log("Top results:", data.top_results);
+
+      setDiffResults(data.top_results);
+      setDiffTotal(data.total_stacks_compared);
+    })
+    .catch((error) => {
+      console.error("Failed to fetch differential data:", error);
+    });
+}, []);
 
   return (
     <div className="dashboard">
@@ -116,10 +138,38 @@ function App() {
 
         </section>
 
+
+
         <section className="panel flamegraph-panel">
           <h2>CPU Flamegraph</h2>
           <FlameGraph />
         </section>
+       
+<section className="panel differential-panel">
+
+  <h2>Differential Profiling</h2>
+
+  <p>Total stacks compared: {diffTotal}</p>
+
+  {diffResults.map((item, index) => (
+    <div key={index} className="diff-item">
+
+      <h4>{item.status}</h4>
+
+      <p>
+        Function: {item.stack.split(";").slice(-2).join(" → ")}
+      </p>
+
+      <p>Before: {item.before_samples} samples</p>
+
+      <p>After: {item.after_samples} samples</p>
+
+      <p>Change: {item.change_percent} percentage points</p>
+
+    </div>
+  ))}
+
+</section>
 
         <section className="panel alert-panel">
           <AlertTriangle size={24} />
