@@ -292,5 +292,48 @@ header p {
   overflow-x: auto;
   overflow-y: auto;
   margin-top: 20px;
+}}
+
+/* Differential Profiling */
+
+.differential-panel {
+  margin-top: 25px;
 }
+
+.diff-item {
+  padding: 15px;
+  margin: 12px 0;
+  border: 1px solid #343b4a;
+  border-radius: 10px;
+  background: #1e293b;
 }
+
+.diff-item h4 {
+  margin-bottom: 10px;
+  font-size: 16px;
+}
+
+.diff-item p {
+  margin: 7px 0;
+  font-size: 14px;
+  color: #cbd5e1;
+}
+/* Differential profiling status colors */
+
+.diff-item h4 {
+  font-weight: 700;
+}
+
+.diff-item:has(h4:first-child) {
+  transition: border-color 0.2s ease;
+}
+
+.diff-item:has(h4) {
+  border-left: 4px solid #64748b;
+}
+
+.diff-item:has(h4) h4 {
+  color: #e2e8f0;
+}
+
+
