@@ -13,8 +13,17 @@ import FlameGraph from "./FlameGraph";
 import "./App.css";
 
 function App() {
+
+  // Differential profiling states
   const [diffResults, setDiffResults] = useState([]);
   const [diffTotal, setDiffTotal] = useState(0);
+  const [searchTerm, setSearchTerm] = useState("");
+
+  // Filter differential results
+  const filteredResults = diffResults.filter((item) =>
+    item.stack.toLowerCase().includes(searchTerm.toLowerCase())
+  );
+
   // WebSocket states
   const [connectionStatus, setConnectionStatus] = useState("Connecting...");
   const [liveMessage, setLiveMessage] = useState("Waiting for server...");
@@ -24,6 +33,7 @@ function App() {
   const [memoryUsage, setMemoryUsage] = useState(0);
   const [activeProcesses, setActiveProcesses] = useState(0);
   const [responseTime, setResponseTime] = useState(0);
+
   // WebSocket connection
   useEffect(() => {
 
@@ -33,19 +43,22 @@ function App() {
       console.log("WebSocket connected!");
       setConnectionStatus("Connected");
     };
-   
-
 
     socket.onmessage = (event) => {
-      const data = JSON.parse(event.data);
+      try {
+        const data = JSON.parse(event.data);
 
-      console.log("Received message:", data);
+        console.log("Received message:", data);
 
-      setLiveMessage(data.message);
-      setCpuUsage(data.cpu_usage);
-      setMemoryUsage(data.memory_usage);
-      setActiveProcesses(data.active_processes);
-      setResponseTime(data.response_time);
+        setLiveMessage(data.message ?? "Monitoring active");
+        setCpuUsage(data.cpu_usage ?? 0);
+        setMemoryUsage(data.memory_usage ?? 0);
+        setActiveProcesses(data.active_processes ?? 0);
+        setResponseTime(data.response_time ?? 0);
+
+      } catch (error) {
+        console.error("Invalid WebSocket data:", error);
+      }
     };
 
     socket.onerror = () => {
@@ -64,29 +77,43 @@ function App() {
 
   }, []);
 
-useEffect(() => {
-  fetch("http://127.0.0.1:8000/profile/diff")
-    .then((response) => {
-      console.log("API status:", response.status);
-      return response.json();
-    })
-    .then((data) => {
-      console.log("Full API response:", data);
-      console.log("Total stacks:", data.total_stacks_compared);
-      console.log("Top results:", data.top_results);
+  // Fetch differential profiling data
+  useEffect(() => {
 
-      setDiffResults(data.top_results);
-      setDiffTotal(data.total_stacks_compared);
-    })
-    .catch((error) => {
-      console.error("Failed to fetch differential data:", error);
-    });
-}, []);
+    fetch("http://127.0.0.1:8000/profile/diff")
+      .then((response) => {
+        console.log("API status:", response.status);
+
+        if (!response.ok) {
+          throw new Error("Failed to fetch differential data");
+        }
+
+        return response.json();
+      })
+      .then((data) => {
+
+        console.log("Full API response:", data);
+
+        setDiffResults(
+          Array.isArray(data.top_results) ? data.top_results : []
+        );
+
+        setDiffTotal(data.total_stacks_compared ?? 0);
+
+      })
+      .catch((error) => {
+        console.error("Failed to fetch differential data:", error);
+      });
+
+  }, []);
 
   return (
+
     <div className="dashboard">
 
+      {/* Sidebar */}
       <aside className="sidebar">
+
         <h2>⚡ TachyonPulse</h2>
 
         <nav>
@@ -95,11 +122,15 @@ useEffect(() => {
           <p>Processes</p>
           <p>Settings</p>
         </nav>
+
       </aside>
 
+      {/* Main dashboard */}
       <main className="main-content">
 
+        {/* Header */}
         <header>
+
           <div>
             <h1>Performance Dashboard</h1>
             <p>Monitor your Python application in real time</p>
@@ -108,8 +139,10 @@ useEffect(() => {
           <span className="status">
             ● System {connectionStatus}
           </span>
+
         </header>
 
+        {/* Performance metrics */}
         <section className="stats">
 
           <div className="stat-card">
@@ -138,52 +171,88 @@ useEffect(() => {
 
         </section>
 
-
-
+        {/* CPU Flamegraph */}
         <section className="panel flamegraph-panel">
+
           <h2>CPU Flamegraph</h2>
+
           <FlameGraph />
+
         </section>
-       
-<section className="panel differential-panel">
 
-  <h2>Differential Profiling</h2>
+        {/* Differential profiling */}
+        <section className="panel differential-panel">
 
-  <p>Total stacks compared: {diffTotal}</p>
+          <h2>Differential Profiling</h2>
 
-  {diffResults.map((item, index) => (
-    <div key={index} className="diff-item">
+          <input
+            type="text"
+            placeholder="Search function name..."
+            value={searchTerm}
+            onChange={(e) => setSearchTerm(e.target.value)}
+          />
 
-      <h4>{item.status}</h4>
+          <p>Total stacks compared: {diffTotal}</p>
 
-      <p>
-        Function: {item.stack.split(";").slice(-2).join(" → ")}
-      </p>
+          {filteredResults.length > 0 ? (
 
-      <p>Before: {item.before_samples} samples</p>
+            filteredResults.map((item, index) => (
 
-      <p>After: {item.after_samples} samples</p>
+              <div key={index} className="diff-item">
 
-      <p>Change: {item.change_percent} percentage points</p>
+                <h4>{item.status}</h4>
 
-    </div>
-  ))}
+                <p>
+                  Function: {item.stack.split(";").slice(-2).join(" → ")}
+                </p>
 
-</section>
+                <p>
+                  Before: {item.before_samples} samples
+                </p>
 
+                <p>
+                  After: {item.after_samples} samples
+                </p>
+
+                <p>
+                  Change: {item.change_percent} percentage points
+                </p>
+
+              </div>
+
+            ))
+
+          ) : (
+
+            <p>No matching profiling results found.</p>
+
+          )}
+
+        </section>
+
+        {/* Event loop monitoring */}
         <section className="panel alert-panel">
+
           <AlertTriangle size={24} />
 
           <div>
+
             <h3>Event Loop Monitoring</h3>
+
             <p>{liveMessage}</p>
+
             <p>WebSocket Status: {connectionStatus}</p>
+
           </div>
+
         </section>
 
       </main>
+
     </div>
+
   );
+
 }
 
 export default App;
